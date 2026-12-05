@@ -22,11 +22,12 @@ class Instance:
 
 
 def example1() -> Instance:
-    """Table 1 of the paper. Optimal Cmax = 45 (unlimited buffer)."""
+    """Table 1 of the paper. Optimal Cmax = 45."""
     return Instance(
         p={1: [10, 2, 6, 15, 7, 9, 3, 10, 10, 6],
            2: [14, 9, 10, 1, 12, 4, 5, 8, 5, 9]},
         s=[5, 2, 3, 4, 5, 3, 5, 1, 4, 4],
+        S=(10, 10),
         name="example1",
     )
 

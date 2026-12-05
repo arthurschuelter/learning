@@ -10,13 +10,24 @@ from .instances import Instance
 
 M = (1, 2)
 
+@dataclass
+class Batch:
+    """One batch's jobs and its schedule on the two machines (M1, M2)."""
+    jobs: list[int]
+    p: tuple[float, float]  # processing time on M1, M2
+    c: tuple[float, float]  # completion time on M1, M2
+
+    @property
+    def start(self) -> tuple[float, float]:
+        return (self.c[0] - self.p[0], self.c[1] - self.p[1])
+
 
 @dataclass
 class Result:
     cmax: float | None
     status: int
     runtime: float
-    batches: list[list[int]] = field(default_factory=list)  # non-empty batches, in sequence
+    batches: list[Batch] = field(default_factory=list)  # non-empty, in sequence
 
 
 def build_model(inst: Instance, n_batches: int | None = None,
@@ -91,15 +102,37 @@ def _constraints(mdl: gp.Model, P, nb: int) -> dict:
 def solve(inst: Instance, n_batches: int | None = None,
           time_limit: float = 600, verbose: bool = False, **params) -> Result:
     """Build + optimize. Extra Gurobi params via kwargs, e.g. solve(inst, MIPFocus=1)."""
-    mdl, v = build_model(inst, n_batches)
-    mdl.Params.OutputFlag = int(verbose)
-    mdl.Params.TimeLimit = time_limit
-    for k, val in params.items():
-        mdl.setParam(k, val)
-    mdl.optimize()
+    # Use an explicit environment with OutputFlag set *before* start; otherwise
+    # the license banner leaks into stdout regardless of the model's OutputFlag.
+    env = gp.Env(empty=True)
+    env.setParam("OutputFlag", int(verbose))
+    env.start()
+    try:
+        mdl, v = build_model(inst, n_batches, env=env)
+        mdl.Params.TimeLimit = time_limit
+        for k, val in params.items():
+            mdl.setParam(k, val)
+        mdl.optimize()
 
-    if mdl.SolCount == 0:
-        return Result(None, mdl.Status, mdl.Runtime)
-    X, nb = v["X"], n_batches or inst.n
-    batches = [[j for j in range(inst.n) if X[j, b].X > 0.5] for b in range(nb)]
-    return Result(mdl.ObjVal, mdl.Status, mdl.Runtime, [bt for bt in batches if bt])
+        if mdl.SolCount == 0:
+            return Result(None, mdl.Status, mdl.Runtime)
+        X, P = v["X"], v["P"]
+        nb = n_batches or inst.n
+        # Rebuild the earliest-start flowshop schedule from the batch order and
+        # processing times. The model's C_b2 only lower-bounds completion, so it
+        # can carry slack; this gives the actual M1 -> M2 timing.
+        batches = []
+        m1_free = m2_free = 0.0
+        for b in range(nb):
+            jobs = [j for j in range(inst.n) if X[j, b].X > 0.5]
+            if not jobs:  # skip empty batch slots
+                continue
+            p1, p2 = P[b, 1].X, P[b, 2].X
+            end1 = m1_free + p1
+            start2 = max(end1, m2_free)
+            end2 = start2 + p2
+            batches.append(Batch(jobs=jobs, p=(p1, p2), c=(end1, end2)))
+            m1_free, m2_free = end1, end2
+        return Result(mdl.ObjVal, mdl.Status, mdl.Runtime, batches)
+    finally:
+        env.dispose()
