@@ -1,6 +1,15 @@
 import gurobipy as gp
 
-from src.optimization.models.liao2008 import example1, random_instance, solve
+from src.optimization.models.damodaran2004.instances import (
+    example1 as damodaran_example1,
+    random_instance as damodaran_random_instance,
+)
+from src.optimization.models.damodaran2004.model import solve as damodaran_solve
+from src.optimization.models.liao2008 import (
+    example1 as liao_example1,
+    random_instance as liao_random_instance,
+    solve as liao_solve,
+)
 
 _STATUS = {
     gp.GRB.OPTIMAL: "optimal",
@@ -12,6 +21,11 @@ _STATUS = {
     gp.GRB.INTERRUPTED: "interrupted",
 }
 
+MODELS = [
+    ("liao2008", liao_example1, liao_random_instance, liao_solve),
+    ("damodaran2004", damodaran_example1, damodaran_random_instance, damodaran_solve),
+]
+
 
 def _fmt_jobs(jobs: list[int]) -> str:
     return "{" + ",".join(str(j) for j in jobs) + "}"
@@ -21,19 +35,32 @@ def _fmt_window(start: float, end: float) -> str:
     return f"[{start:g},{end:g})"
 
 
+def _cases(example, random_instance):
+    return [example()]# + [random_instance(8, d, seed=0) for d in ("I", "II", "III")]
+
+
 def main():
-    cases = [example1()] # + [random_instance(8, d, seed=0) for d in ("I", "II", "III")]
-
     results = []
-    for inst in cases:
-        r = solve(inst, time_limit=60, verbose=True)
-        results.append((inst, r))
+    for model_name, example, random_instance, solve in MODELS:
+        for inst in _cases(example, random_instance):
+            try:
+                r = solve(inst, time_limit=60, verbose=True)
+            except Exception as exc:  # keep going while a model is under construction
+                results.append((model_name, inst, None, exc))
+            else:
+                results.append((model_name, inst, r, None))
 
-    print("\nLiao and Liao (2008)")
-    for inst, r in results:
+    print()
+    for model_name, inst, r, exc in results:
+        label = f"{model_name}/{inst.name}"
+
+        if exc is not None:
+            print(f"{label}  |  ERROR  |  {type(exc).__name__}: {exc}\n")
+            continue
+
         status = _STATUS.get(r.status, f"code {r.status}")
         cmax = f"{r.cmax:g}" if r.cmax is not None else "—"
-        print(f"{inst.name}  |  {status}  |  Cmax={cmax}  |  {r.runtime:.2f}s")
+        print(f"{label}  |  {status}  |  Cmax={cmax}  |  {r.runtime:.2f}s")
 
         if not r.batches:
             print("  (no feasible schedule)\n")

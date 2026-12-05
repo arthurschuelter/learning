@@ -100,13 +100,6 @@ def build_model(inst: Instance, n_batches: int | None = None,
     return mdl, v
 
 
-# def _constraints(mdl: gp.Model, P, nb: int) -> dict:
-#     """Improved DS1 model, unlimited intermediate storage (Sec. 2.2, p. 1257)."""
-
-#     # Note: (7')-(9') do not exist. DS1's (5)-(7) (Z_bk, Q_km and big-M) were removed.
-#     return 
-
-
 def solve(inst: Instance, n_batches: int | None = None,
           time_limit: float = 600, verbose: bool = False, **params) -> Result:
     """Build + optimize."""
