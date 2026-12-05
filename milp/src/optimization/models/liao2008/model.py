@@ -37,13 +37,24 @@ def build_model(inst: Instance, n_batches: int | None = None,
     J, B = range(inst.n), range(nb)
     p, s = inst.p, inst.s
 
-    mdl = gp.Model(f"liao_2004", env=env)
+    B = range(nb)
+
+    mdl = gp.Model(f"liao_2008", env=env)
 
     # Decision variable X_jb in {0,1}: 1 if job j is in batch b                    (13')
     # Batch index b is also the batch's sequence position (Sec. 2.2, p. 1256).
     X = mdl.addVars(J, B, vtype=GRB.BINARY, name="X")
     # Dependent variable P_bm >= 0: processing time of batch b on machine m        (14')
     P = mdl.addVars(B, M, name="P")
+
+
+    # C_bm >= 0: completion time of batch b on machine m                           (14')
+    C = mdl.addVars(B, M, name="C")
+    Cmax = mdl.addVar(name="Cmax")
+
+
+    # (1')  min Cmax
+    mdl.setObjective(Cmax, GRB.MINIMIZE)
 
     # (2')  sum_b X_jb = 1, for all j
     #       Each job is assigned to exactly one batch.
@@ -58,22 +69,6 @@ def build_model(inst: Instance, n_batches: int | None = None,
     #       Batch time is at least that of every job in it, i.e. P_bm = max_{j in b} p_jm
     #       at the optimum (minimisation pushes P_bm down).
     mdl.addConstrs((P[b, m] >= p[m][j] * X[j, b] for j in J for b in B for m in M), "ptime")
-
-    v = {"X": X, "P": P}
-    v.update(_constraints(mdl, P, nb))
-
-    return mdl, v
-
-
-def _constraints(mdl: gp.Model, P, nb: int) -> dict:
-    """Improved DS1 model, unlimited intermediate storage (Sec. 2.2, p. 1257)."""
-    B = range(nb)
-    # C_bm >= 0: completion time of batch b on machine m                           (14')
-    C = mdl.addVars(B, M, name="C")
-    Cmax = mdl.addVar(name="Cmax")
-
-    # (1')  min Cmax
-    mdl.setObjective(Cmax, GRB.MINIMIZE)
 
     # (5')  C_b1 = sum_{k=1..b} P_k1, for all b
     #       M1 never idles: completion times on M1 are cumulative sums.
@@ -95,15 +90,27 @@ def _constraints(mdl: gp.Model, P, nb: int) -> dict:
     #       Makespan = completion of the last batch position on M2.
     mdl.addConstr(Cmax >= C[nb - 1, 2], "makespan")
 
-    # Note: (7')-(9') do not exist. DS1's (5)-(7) (Z_bk, Q_km and big-M) were removed.
-    return {"C": C, "Cmax": Cmax}
+    v = {
+        "X": X, 
+        "P": P,
+        "C": C, 
+        "Cmax": Cmax
+    }
+
+    return mdl, v
+
+
+# def _constraints(mdl: gp.Model, P, nb: int) -> dict:
+#     """Improved DS1 model, unlimited intermediate storage (Sec. 2.2, p. 1257)."""
+
+#     # Note: (7')-(9') do not exist. DS1's (5)-(7) (Z_bk, Q_km and big-M) were removed.
+#     return 
 
 
 def solve(inst: Instance, n_batches: int | None = None,
           time_limit: float = 600, verbose: bool = False, **params) -> Result:
-    """Build + optimize. Extra Gurobi params via kwargs, e.g. solve(inst, MIPFocus=1)."""
-    # Use an explicit environment with OutputFlag set *before* start; otherwise
-    # the license banner leaks into stdout regardless of the model's OutputFlag.
+    """Build + optimize."""
+
     env = gp.Env(empty=True)
     env.setParam("OutputFlag", int(verbose))
     env.start()

@@ -1,4 +1,4 @@
-"""Test instances. Add a new case by writing a function and registering it in INSTANCES."""
+"""Test instances."""
 from __future__ import annotations
 
 import random
