@@ -39,17 +39,8 @@ def _cases(example, random_instance):
     return [example()]# + [random_instance(8, d, seed=0) for d in ("I", "II", "III")]
 
 
-def main():
-    results = []
-    for model_name, example, random_instance, solve in MODELS:
-        for inst in _cases(example, random_instance):
-            try:
-                r = solve(inst, time_limit=60, verbose=True)
-            except Exception as exc:  # keep going while a model is under construction
-                results.append((model_name, inst, None, exc))
-            else:
-                results.append((model_name, inst, r, None))
-
+def _print_results(results):
+    """Print one summary + schedule block per (model, instance) result."""
     print()
     for model_name, inst, r, exc in results:
         label = f"{model_name}/{inst.name}"
@@ -73,6 +64,20 @@ def main():
             m2 = _fmt_window(b.start[1], b.c[1])
             print(f"  {k:>2}  {_fmt_jobs(b.jobs):<16} {m1:>16}  {m2:>16}")
         print()
+
+
+def main():
+    results = []
+    for model_name, example, random_instance, solve in MODELS:
+        for inst in _cases(example, random_instance):
+            try:
+                r = solve(inst, time_limit=60, verbose=True)
+            except Exception as exc:  # keep going while a model is under construction
+                results.append((model_name, inst, None, exc))
+            else:
+                results.append((model_name, inst, r, None))
+
+    _print_results(results)
 
 
 if __name__ == "__main__":
