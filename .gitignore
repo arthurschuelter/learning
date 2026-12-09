@@ -1,3 +1,6 @@
 .env
 .DS_Store
 *.cpython-314.pyc
+
+# Compiled source
+go/github-info/bin/gogit
