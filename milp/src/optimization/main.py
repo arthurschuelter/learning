@@ -1,3 +1,4 @@
+import argparse
 from functools import partial
 
 import gurobipy as gp
@@ -76,36 +77,44 @@ def _print_results(results):
             continue
 
 
-def main():
-    # Flow Models
-    flow_results = []
-    for model_name, example, random_instance, solve in FLOW_MODELS:
+def _run_models(models):
+    """Solve every (model, instance) pair, capturing failures per result."""
+    results = []
+    for model_name, example, random_instance, solve in models:
         for inst in _cases(example, random_instance):
             try:
                 r = solve(inst, time_limit=60, verbose=True)
             except Exception as exc:  # keep going while a model is under construction
-                flow_results.append((model_name, inst, None, exc))
+                results.append((model_name, inst, None, exc))
             else:
-                flow_results.append((model_name, inst, r, None))
+                results.append((model_name, inst, r, None))
+    return results
 
 
-    # Batch Models
-    batch_results = []
-    for model_name, example, random_instance, solve in BATCH_MODELS:
-        for inst in _cases(example, random_instance):
-            try:
-                r = solve(inst, time_limit=60, verbose=True)
-            except Exception as exc:  # keep going while a model is under construction
-                batch_results.append((model_name, inst, None, exc))
-            else:
-                batch_results.append((model_name, inst, r, None))
-    
-    print("=== FLOW MODELS ===")
-    _print_results(flow_results)
-    
-    print("=== BATCH MODELS ===")
-    _print_results(batch_results)
+GROUPS = {
+    "flowshop": [("=== FLOW MODELS ===", FLOW_MODELS)],
+    "batch": [("=== BATCH MODELS ===", BATCH_MODELS)],
+    "all": [("=== FLOW MODELS ===", FLOW_MODELS),
+            ("=== BATCH MODELS ===", BATCH_MODELS)],
+}
+
+
+def main(group: str = "all") -> None:
+    """Run the ``flowshop``, ``batch`` or ``all`` model groups."""
+    for title, models in GROUPS[group]:
+        print(title)
+        _print_results(_run_models(models))
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run the scheduling MILP models.")
+    parser.add_argument(
+        "group", nargs="?", default="all", choices=tuple(GROUPS),
+        help="model group to run (default: all)",
+    )
+    return parser.parse_args()
 
 
 if __name__ == "__main__":
-    main()
+    main(_parse_args().group)
