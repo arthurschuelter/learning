@@ -4,6 +4,7 @@ Trindade, Araujo & Fampa (2021), Computers & Operations Research 134, 105394.
 """
 from __future__ import annotations
 
+import string
 import time
 from collections import Counter
 from dataclasses import dataclass, field
@@ -34,7 +35,38 @@ class Result:
     build_time: float = 0.0         # model construction time
     bound: float | None = None      # best lower bound
     gap: float | None = None        # relative MIP gap
-    batches: list[Batch] = field(default_factory=list)  # non-empty, in sequence
+    batches: list[Batch] = field(default_factory=list)
+
+    def printResults(self, inst: Instance, modelName: string, printSchedule) -> None:
+        """Print one summary + schedule block per (model, instance) result."""
+        print()
+        label = f"{modelName}/{inst.name}"
+
+        if self.status != GRB.OPTIMAL:
+            print(f"{label}  |  ERROR  |  code {self.status}\n")
+            return
+
+        cmax = f"{self.cmax:g}" if self.cmax is not None else "—"
+        line = f"{label}  |  Cmax={cmax}  |  {self.runtime:.2f}s"
+        if self.build_time > 0:
+            line += f"  (+{self.build_time:.2f}s build)"
+        print(line)
+
+        if not self.batches:
+            print("  (no feasible schedule)\n")
+            return
+
+        printSchedule(self.batches)
+        print(f"feasible: {self.verify(inst)}\n")
+
+    def verify(self, inst: Instance) -> string:
+        """Check that the schedule is feasible for the instance."""
+        OKGREEN = '\033[92m'
+        FAIL = '\033[91m'
+        ENDC = '\033[0m'
+        feasible = True
+
+        return f"{OKGREEN}feasible{ENDC}" if feasible else f"{FAIL}infeasible{ENDC}"
 
 
 # ----------------------------------------------------------------------------

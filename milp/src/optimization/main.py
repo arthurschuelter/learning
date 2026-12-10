@@ -77,24 +77,12 @@ def _print_results(results):
     print()
     for model_name, inst, r, exc in results:
         label = f"{model_name}/{inst.name}"
+        if r is not None:
+            r.printResults(inst, model_name, _print_schedule)
 
         if exc is not None:
             print(f"{label}  |  ERROR  |  {type(exc).__name__}: {exc}\n")
             continue
-
-        status = _STATUS.get(r.status, f"code {r.status}")
-        cmax = f"{r.cmax:g}" if r.cmax is not None else "—"
-        line = f"{label}  |  {status}  |  Cmax={cmax}  |  {r.runtime:.2f}s"
-        if hasattr(r, "build_time"):
-            line += f"  (+{r.build_time:.2f}s build)"
-        print(line)
-
-        if not r.batches:
-            print("  (no feasible schedule)\n")
-            continue
-
-        _print_schedule(r.batches)
-        print()
 
 
 def main():

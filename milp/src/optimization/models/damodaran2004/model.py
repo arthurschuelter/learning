@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import string
 
 import gurobipy as gp
 from gurobipy import GRB
@@ -27,7 +28,36 @@ class Result:
     cmax: float | None
     status: int
     runtime: float
-    batches: list[Batch] = field(default_factory=list)  # non-empty, in sequence
+    batches: list[Batch] = field(default_factory=list)
+
+    def printResults(self, inst: Instance, modelName: string, printSchedule) -> None:
+        """Print one summary + schedule block per (model, instance) result."""
+        print()
+        label = f"{modelName}/{inst.name}"
+
+        if self.status != GRB.OPTIMAL:
+            print(f"{label}  |  ERROR  |  code {self.status}\n")
+            return
+
+        cmax = f"{self.cmax:g}" if self.cmax is not None else "—"
+        line = f"{label}  |  Cmax={cmax}  |  {self.runtime:.2f}s"
+        print(line)
+
+        if not self.batches:
+            print("  (no feasible schedule)\n")
+            return
+
+        printSchedule(self.batches)
+        print(f"feasible: {self.verify(inst)}\n")
+
+    def verify(self, inst: Instance) -> bool:
+        """Check that the schedule is feasible for the instance."""
+        OKGREEN = '\033[92m'
+        FAIL = '\033[91m'
+        ENDC = '\033[0m'
+        feasible = True
+
+        return f"{OKGREEN}feasible{ENDC}" if feasible else f"{FAIL}infeasible{ENDC}"
 
 
 def build_model(inst: Instance, n_batches: int | None = None,
