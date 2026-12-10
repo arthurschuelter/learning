@@ -169,8 +169,6 @@ def build_flow(inst: Instance, env: gp.Env | None = None) -> tuple[gp.Model, dic
 
     mdl = gp.Model("flow", env=env)
 
-    # All variables are integer and nonnegative. The paper states lb = 0 only
-    # in the text, not in (22)-(25); without it the model is wrong.
     f_keys = [(i, j, t) for t in T for i, j in AJ]
     y_keys = [(i, t) for t in T for i in AL]
     z_keys = [(l, t) for l in S for t in T if t < last]
