@@ -175,8 +175,6 @@ def build_flow(inst: Instance, env: gp.Env | None = None) -> tuple[gp.Model, dic
     y_keys = [(i, t) for t in T for i in AL]
     z_keys = [(l, t) for l in S for t in T if t < last]
 
-    # (17) min sum_t P_t v_t
-    mdl.setObjective(gp.quicksum(P[t] * v[t] for t in T), GRB.MINIMIZE)
 
     # (22) with Rules 3-4
     f = mdl.addVars(f_keys, lb=0, vtype=GRB.INTEGER, name="f",
@@ -190,6 +188,8 @@ def build_flow(inst: Instance, env: gp.Env | None = None) -> tuple[gp.Model, dic
     z = mdl.addVars(z_keys, lb=0, ub={k: NTplus[k] for k in z_keys},
                     vtype=GRB.INTEGER, name="z")
 
+    # (17) min sum_t P_t v_t
+    mdl.setObjective(gp.quicksum(P[t] * v[t] for t in T), GRB.MINIMIZE)
 
     into = {q: [] for q in range(B + 1)}
     out  = {q: [] for q in range(B + 1)}
