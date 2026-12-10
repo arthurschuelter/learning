@@ -1,4 +1,10 @@
-"""Test instances."""
+"""Shared test instances for the two-machine flow-shop batching models.
+Models:
+    - LLiao & Liao (2008)
+    - Damodaran & Srihari (2004)
+
+Problem: F2 | p-batch, s_j | Cmax
+"""
 from __future__ import annotations
 
 import random

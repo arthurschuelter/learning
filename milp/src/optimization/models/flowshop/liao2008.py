@@ -66,7 +66,7 @@ class Result:
         ENDC = '\033[0m'
         EPS = 1e-6
         problems: list[str] = []
-        machines = range(len(inst.S))
+        machines = range(inst.M)
 
         # (a) Every job is assigned to exactly one non-empty batch.
         seen = [0] * inst.n

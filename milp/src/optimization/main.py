@@ -2,21 +2,11 @@ from functools import partial
 
 import gurobipy as gp
 
-from src.optimization.models.damodaran2004.instances import (
-    example1 as damodaran_example1,
-    random_instance as damodaran_random_instance,
-)
-from src.optimization.models.damodaran2004.model import solve as damodaran_solve
-from src.optimization.models.liao2008 import (
-    example1 as liao_example1,
-    random_instance as liao_random_instance,
-    solve as liao_solve,
-)
-from src.optimization.models.trindade2021.instances import (
-    chen_instance as trindade_chen_instance,
-    example_fig4 as trindade_example,
-)
-from src.optimization.models.trindade2021.model import solve as trindade_solve
+from src.optimization.models.batch import instances as batch_instances
+from src.optimization.models.batch.trindade2021 import solve as trindade_solve
+from src.optimization.models.flowshop import instances as flow_instances
+from src.optimization.models.flowshop.damodaran2004 import solve as damodaran_solve
+from src.optimization.models.flowshop.liao2008 import solve as liao_solve
 
 _STATUS = {
     gp.GRB.OPTIMAL: "optimal",
@@ -32,16 +22,17 @@ _STATUS = {
 def trindade_random_instance(n: int, dist: str = "I", seed: int | None = None):
     """Chen et al. settings (p2 = U[1,20], B = 10) behind the I/II/III labels."""
     sizes = {"I": "s2", "II": "s3", "III": "s1"}[dist]  # small, large, mixed
-    return trindade_chen_instance(n, "p2", sizes, seed)
+    return batch_instances.chen_instance(n, "p2", sizes, seed)
 
 
 FLOW_MODELS = [
-    ("liao2008", liao_example1, liao_random_instance, liao_solve),
-    ("damodaran2004", damodaran_example1, damodaran_random_instance, damodaran_solve),
+    ("liao2008", flow_instances.example1, flow_instances.random_instance, liao_solve),
+    ("damodaran2004", flow_instances.example1, flow_instances.random_instance,
+     damodaran_solve),
 ]
 
 BATCH_MODELS = [
-    (f"trindade2021-{m}", trindade_example, trindade_random_instance,
+    (f"trindade2021-{m}", batch_instances.example_fig4, trindade_random_instance,
      partial(trindade_solve, model=m))
     for m in ("milp1", "milp1+", "flow")
 ]
